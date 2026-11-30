@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaLead AI — Lead Discovery & Classification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .badge-hospital { background-color: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+        .badge-pharma { background-color: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+        .badge-cro { background-color: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+        .badge-lab { background-color: #ccfbf1; color: #115e59; border: 1px solid #99f6e4; }
+        .badge-clinic { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-doctor { background-color: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+        .badge-pharmacy { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .badge-distributor { background-color: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+        .badge-wholesaler { background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .badge-college { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .badge-unknown { background-color: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+        .badge-other { background-color: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <!-- Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-blue-500/20">
+                    <i class="fa-solid fa-dna"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-800">PharmaLead AI</h1>
+                    <p class="text-xs text-slate-500 font-medium">Agent 1: Discovery &bull; Agent 2: Classification &bull; Agent 3: Potential &bull; Agent 4: Rep Matching &bull; Agent 5: Next Action &bull; Agent 6: Opportunity Prediction</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="provider-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
+                    Groq + DDGS Active
+                </span>
+                <a href="/docs" target="_blank" class="text-xs font-medium text-slate-600 hover:text-blue-600 transition flex items-center">
+                    <i class="fa-solid fa-book-open mr-1"></i> API Docs
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <!-- Control Form Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-200 pb-3 mb-6 space-x-8">
+                <button id="tab-discover" onclick="switchTab('discover')" class="font-semibold text-sm pb-2 border-b-2 border-blue-600 text-blue-600 flex items-center space-x-2">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Autonomous AI Discovery</span>
+                </button>
+                <button id="tab-scrape" onclick="switchTab('scrape')" class="font-semibold text-sm pb-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+                    <i class="fa-solid fa-globe"></i>
+                    <span>Targeted URL Scraping</span>
+                </button>
+            </div>
+
+            <!-- Autonomous Discovery Form (Mode A) -->
+            <form id="form-discover" onsubmit="handleDiscovery(event)" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Lead Type -->
+                    <div>
+                        <label for="disc-org-type" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Lead Type <span class="text-rose-500">*</span>
+                        </label>
+                        <select id="disc-org-type" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none transition" required>
+                            <option value="Hospitals">Hospitals</option>
+                            <option value="Doctors">Doctors</option>
+                            <option value="Clinics">Clinics</option>
+                            <option value="Diagnostic Laboratories">Diagnostic Laboratories</option>
+                            <option value="Pharmacies">Pharmacies</option>
+                            <option value="Distributors">Distributors</option>
+                            <option value="Wholesalers">Wholesalers</option>
+                            <option value="Pharmaceutical Companies">Pharmaceutical Companies</option>
+                            <option value="Research Institutions">Research Institutions</option>
+                            <option value="CROs">CROs</option>
+                            <option value="Medical Colleges">Medical Colleges</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <!-- Location -->
+                    <div>
+                        <label for="disc-location" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Location <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="disc-location" placeholder="e.g. Bengaluru, Karnataka, Mumbai, India" value="Bengaluru, Karnataka, India" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none transition" required>
+                    </div>
+
+                    <!-- Desired Lead Count -->
+                    <div>
+                        <label for="disc-count" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Desired Lead Count (1–10)
+                        </label>
+                        <input type="number" id="disc-count" value="3" min="1" max="10" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none transition" required>
+                    </div>
+
+                    <!-- Search Requirements / Natural Language Context -->
+                    <div class="md:col-span-2 lg:col-span-3">
+                        <label for="disc-requirements" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Search Requirements & Criteria <span class="text-slate-400 font-normal lowercase">(optional natural language guidance)</span>
+                        </label>
+                        <textarea id="disc-requirements" rows="2" placeholder="e.g. Oncology hospitals with clinical trial units, or diagnostic laboratories specializing in molecular genomics" class="w-full text-sm px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none transition leading-relaxed"></textarea>
+                    </div>
+
+                    <!-- Specific Keywords (Supported Backend Parameter) -->
+                    <div class="md:col-span-2">
+                        <label for="disc-keywords" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Keywords <span class="text-slate-400 font-normal lowercase">(comma-separated)</span>
+                        </label>
+                        <input type="text" id="disc-keywords" value="oncology, clinical trials, multispecialty" placeholder="e.g. oncology, pathology, NABH, clinical research" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none transition">
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="flex items-end">
+                        <button type="submit" id="btn-discover" class="w-full py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-compass"></i>
+                            <span>Discover Leads</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Manual Website Scraping Form (Mode B) -->
+            <form id="form-scrape" onsubmit="handleScrape(event)" class="space-y-4 hidden">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-2">
+                        <label for="scrape-url" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Organization Website URL <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="url" id="scrape-url" placeholder="https://www.examplehospital.com" value="https://bbh.org.in/" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:bg-white focus:outline-none transition" required>
+                    </div>
+                    <div>
+                        <label for="scrape-pages" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Max Pages to Crawl (1–10)
+                        </label>
+                        <input type="number" id="scrape-pages" value="5" min="1" max="10" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:bg-white focus:outline-none transition" required>
+                    </div>
+
+                    <!-- Additional Focus Areas / Instructions (Supported Backend Parameter) -->
+                    <div class="md:col-span-2">
+                        <label for="scrape-instructions" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Additional Instructions / Focus Areas <span class="text-slate-400 font-normal lowercase">(optional: e.g. departments, clinical trials, contact leadership)</span>
+                        </label>
+                        <input type="text" id="scrape-instructions" value="departments, clinical research, oncology, leadership, contact" placeholder="e.g. clinical trials, departments, specialties, leadership" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:bg-white focus:outline-none transition">
+                    </div>
+
+                    <div class="flex items-end">
+                        <button type="submit" id="btn-scrape" class="w-full py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-spider"></i>
+                            <span>Scrape & Analyze Lead</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Status & Summary Indicator -->
+        <div id="status-card" class="hidden rounded-xl border p-4 transition"></div>
+
+        <!-- Results Section -->
+        <div id="results-container" class="space-y-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Lead Intelligence Results</h2>
+                    <p class="text-xs text-slate-500" id="results-count-label">No leads generated yet.</p>
+                </div>
+                <div id="execution-meta" class="text-xs font-mono text-slate-500"></div>
+            </div>
+
+            <!-- Leads List Container -->
+            <div id="leads-list" class="grid grid-cols-1 gap-6"></div>
+        </div>
+    </main>
+
+    <!-- Core Script -->
+    <script>
+        function switchTab(tab) {
+            const discTab = document.getElementById('tab-discover');
+            const scrapeTab = document.getElementById('tab-scrape');
+            const discForm = document.getElementById('form-discover');
+            const scrapeForm = document.getElementById('form-scrape');
+
+            if (tab === 'discover') {
+                discTab.className = "font-semibold text-sm pb-2 border-b-2 border-blue-600 text-blue-600 flex items-center space-x-2";
+                scrapeTab.className = "font-semibold text-sm pb-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2";
+                discForm.classList.remove('hidden');
+                scrapeForm.classList.add('hidden');
+            } else {
+                scrapeTab.className = "font-semibold text-sm pb-2 border-b-2 border-indigo-600 text-indigo-600 flex items-center space-x-2";
+                discTab.className = "font-semibold text-sm pb-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2";
+                scrapeForm.classList.remove('hidden');
+                discForm.classList.add('hidden');
+            }
+        }
+
+        function setStatus(type, message) {
+            const card = document.getElementById('status-card');
+            card.classList.remove('hidden', 'bg-blue-50', 'border-blue-200', 'text-blue-800', 'bg-amber-50', 'border-amber-200', 'text-amber-800', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-red-50', 'border-red-200', 'text-red-800');
+
+            if (type === 'loading') {
+                card.className = "rounded-xl border p-4 bg-blue-50 border-blue-200 text-blue-800 flex items-center space-x-3";
+                card.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-lg"></i> <div class="text-sm font-medium">${message}</div>`;
+            } else if (type === 'success') {
+                card.className = "rounded-xl border p-4 bg-emerald-50 border-emerald-200 text-emerald-800 flex items-center space-x-3";
+                card.innerHTML = `<i class="fa-solid fa-circle-check text-lg"></i> <div class="text-sm font-medium">${message}</div>`;
+            } else if (type === 'degraded') {
+                card.className = "rounded-xl border p-4 bg-amber-50 border-amber-200 text-amber-900 flex items-center space-x-3";
+                card.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 text-lg"></i> <div class="text-sm font-medium">${message}</div>`;
+            } else if (type === 'error') {
+                card.className = "rounded-xl border p-4 bg-red-50 border-red-200 text-red-800 flex items-center space-x-3";
+                card.innerHTML = `<i class="fa-solid fa-circle-exclamation text-lg"></i> <div class="text-sm font-medium">${message}</div>`;
+            }
+        }
+
+        function getCategoryBadgeClass(entityType) {
+            const map = {
+                'Hospital': 'badge-hospital',
+                'Doctor': 'badge-doctor',
+                'Clinic': 'badge-clinic',
+                'Diagnostic Laboratory': 'badge-lab',
+                'Pharmacy': 'badge-pharmacy',
+                'Distributor': 'badge-distributor',
+                'Wholesaler': 'badge-wholesaler',
+                'Pharmaceutical Company': 'badge-pharma',
+                'Research Institution/CRO': 'badge-cro',
+                'Medical College': 'badge-college',
+                'Other': 'badge-other',
+                'Unknown': 'badge-unknown'
+            };
+            return map[entityType] || 'badge-unknown';
+        }
+
+        function getCategoryIcon(entityType) {
+            const map = {
+                'Hospital': 'fa-hospital',
+                'Doctor': 'fa-user-doctor',
+                'Clinic': 'fa-house-chimney-medical',
+                'Diagnostic Laboratory': 'fa-microscope',
+                'Pharmacy': 'fa-prescription-bottle-medical',
+                'Distributor': 'fa-truck-medical',
+                'Wholesaler': 'fa-boxes-packing',
+                'Pharmaceutical Company': 'fa-capsules',
+                'Research Institution/CRO': 'fa-flask-vial',
+                'Medical College': 'fa-graduation-cap',
+                'Other': 'fa-building',
+                'Unknown': 'fa-circle-question'
+            };
+            return map[entityType] || 'fa-circle-question';
+        }
+
+        async function handleDiscovery(e) {
+            e.preventDefault();
+            const orgType = document.getElementById('disc-org-type').value.trim();
+            const location = document.getElementById('disc-location').value.trim();
+            const requirements = (document.getElementById('disc-requirements').value || '').trim();
+            const rawKeywords = document.getElementById('disc-keywords').value;
+            const countVal = parseInt(document.getElementById('disc-count').value, 10);
+
+            // Validation
+            if (!orgType) {
+                setStatus('error', 'Please select or specify a target Lead Type.');
+                return;
+            }
+            if (!location) {
+                setStatus('error', 'Please enter a target Location (e.g. Bengaluru, Mumbai, India).');
+                return;
+            }
+
+            // Combine natural language search requirements into keywords or product interest
+            let keywords = rawKeywords.split(',').map(s => s.trim()).filter(Boolean);
+            if (requirements) {
+                // Prepend key terms from requirements into keywords array for search query synthesis
+                const reqTokens = requirements.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+                keywords = [...new Set([...reqTokens, ...keywords])];
+            }
+
+            const payload = {
+                organization_type: orgType,
+                location: location,
+                keywords: keywords,
+                product_service_interest: requirements || (orgType + ' commercial partnerships'),
+                desired_number_of_leads: isNaN(countVal) ? 3 : Math.min(Math.max(countVal, 1), 10)
+            };
+
+            const btn = document.getElementById('btn-discover');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Discovering Leads...</span>`;
+            setStatus('loading', 'Executing 6-Agent Pipeline: Agent 1 discovering sources &bull; Agent 2 classifying entities &bull; Agent 3 analyzing potential &bull; Agent 4 matching sales reps &bull; Agent 5 recommending actions &bull; Agent 6 predicting opportunity...');
+
+            try {
+                const res = await fetch('/api/v1/leads/discover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({ detail: `HTTP ${res.status} ${res.statusText}` }));
+                    throw new Error(errBody.detail || `Server returned ${res.status}`);
+                }
+                const data = await res.json();
+                renderResults(data);
+                const cleanErrors = (data.errors || []).map(formatErrorMessage).join('; ');
+                const preservedCount = (data.leads || []).length;
+
+                if (data.status === 'completed' && data.success) {
+                    setStatus('success', `Completed successfully! Discovered ${preservedCount} verified lead(s) processed across all 6 agents in ${data.summary?.execution_time_seconds || 0}s.`);
+                } else if (data.status === 'degraded' || (preservedCount > 0 && !data.success)) {
+                    setStatus('degraded', `Degraded Mode: ${cleanErrors || 'AI Provider quota/rate limit reached'}. Preserved all ${preservedCount} lead(s) with complete 6-agent heuristic intelligence.`);
+                } else {
+                    setStatus('error', `Discovery completed with warnings: ${cleanErrors || 'No matching leads discovered. Try broadening your keywords or location.'}`);
+                }
+            } catch (err) {
+                setStatus('error', 'Request failed: ' + err.message + '. Your form criteria are preserved below; click "Discover Leads" to retry.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-compass"></i><span>Discover Leads</span>`;
+            }
+        }
+
+        async function handleScrape(e) {
+            e.preventDefault();
+            const rawUrl = document.getElementById('scrape-url').value.trim();
+            const rawInstructions = (document.getElementById('scrape-instructions').value || '').trim();
+            const pagesVal = parseInt(document.getElementById('scrape-pages').value, 10);
+
+            // Validation
+            if (!rawUrl) {
+                setStatus('error', 'Please enter a valid website URL.');
+                return;
+            }
+            try {
+                const parsed = new URL(rawUrl);
+                if (!['http:', 'https:'].includes(parsed.protocol)) {
+                    throw new Error('Protocol must be http or https');
+                }
+            } catch (_) {
+                setStatus('error', 'Invalid website URL. Please include http:// or https:// (e.g. https://www.examplehospital.com).');
+                return;
+            }
+
+            const focusAreas = rawInstructions.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+
+            const payload = {
+                url: rawUrl,
+                max_pages: isNaN(pagesVal) ? 5 : Math.min(Math.max(pagesVal, 1), 10),
+                focus_areas: focusAreas
+            };
+
+            const btn = document.getElementById('btn-scrape');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Analyzing Website...</span>`;
+            setStatus('loading', 'Executing 6-Agent Pipeline: Agent 1 crawling pages & extracting data &bull; Agent 2 classifying &bull; Agent 3 scoring potential &bull; Agent 4 assigning sales rep &bull; Agent 5 recommending next action &bull; Agent 6 predicting business opportunity...');
+
+            try {
+                const res = await fetch('/api/v1/leads/scrape-url', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({ detail: `HTTP ${res.status} ${res.statusText}` }));
+                    throw new Error(errBody.detail || `Server returned ${res.status}`);
+                }
+                const data = await res.json();
+                renderResults(data);
+                const cleanErrors = (data.errors || []).map(formatErrorMessage).join('; ');
+                const preservedCount = (data.leads || []).length;
+
+                if (data.status === 'completed' && data.success) {
+                    setStatus('success', `Website analyzed successfully! Explored ${data.summary?.pages_crawled || 1} page(s) in ${data.summary?.execution_time_seconds || 0}s through all 6 intelligence agents.`);
+                } else if (data.status === 'degraded' || (preservedCount > 0 && !data.success)) {
+                    setStatus('degraded', `Degraded Mode: ${cleanErrors || 'AI Provider rate limit'}. Structured lead intelligence generated using deterministic fallback rules.`);
+                } else {
+                    setStatus('error', `Analysis notice: ${cleanErrors || 'No structured lead could be extracted from this website.'}`);
+                }
+            } catch (err) {
+                setStatus('error', 'Scrape request failed: ' + err.message + '. Verify the website URL and click "Scrape & Analyze Lead" to retry.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-spider"></i><span>Scrape & Analyze Lead</span>`;
+            }
+        }
+
+        function formatErrorMessage(errorText) {
+            if (!errorText) return 'Unknown error occurred.';
+            const text = String(errorText);
+            if (text.includes('429') || text.toLowerCase().includes('rate limit') || text.toLowerCase().includes('quota')) {
+                return 'AI provider hourly rate limit reached. Analysis seamlessly completed using deterministic fallback heuristics with all leads preserved.';
+            }
+            if (text.toLowerCase().includes('ssrf') || text.toLowerCase().includes('restricted')) {
+                return 'Target URL was blocked by security policies.';
+            }
+            return text.length > 150 ? text.slice(0, 150) + '...' : text;
+        }
+
+        function getPriorityBadgeClass(priority) {
+            switch (priority) {
+                case 'High': return 'bg-rose-100 text-rose-800 border-rose-300';
+                case 'Medium': return 'bg-amber-100 text-amber-800 border-amber-300';
+                case 'Low': return 'bg-slate-100 text-slate-700 border-slate-300';
+                default: return 'bg-slate-100 text-slate-700 border-slate-300';
+            }
+        }
+
+        function renderResults(data) {
+            const list = document.getElementById('leads-list');
+            const countLabel = document.getElementById('results-count-label');
+            const meta = document.getElementById('execution-meta');
+            list.innerHTML = '';
+
+            const leads = data.leads || [];
+            countLabel.textContent = `${leads.length} verified lead record(s) collected and analyzed`;
+            if (data.summary) {
+                meta.textContent = `${data.summary.mode} \u2022 ${data.summary.execution_time_seconds}s \u2022 ${data.summary.pages_crawled || 0} pages crawled`;
+            }
+
+            if (leads.length === 0) {
+                list.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500">
+                        <i class="fa-solid fa-folder-open text-4xl mb-3 text-slate-300"></i>
+                        <p class="font-medium text-sm">No leads discovered matching the requested criteria.</p>
+                    </div>`;
+                return;
+            }
+
+            leads.forEach((lead, idx) => {
+                const c = lead.classification || {
+                    entity_type: 'Unknown',
+                    entity_subtype: 'Unclassified',
+                    confidence: 0.0,
+                    reason: 'No classification data available',
+                    evidence: []
+                };
+
+                const isPotentialAvailable = Boolean(lead.potential);
+                const p = lead.potential || {
+                    overall_score: 50,
+                    priority: 'Medium',
+                    direct_potential_score: 50,
+                    network_potential_score: 40,
+                    confidence_score: 0.5,
+                    positive_signals: [],
+                    risk_signals: ['Potential analysis temporarily unavailable or pending verification.'],
+                    network_connections: [],
+                    value_summary: 'Automated potential analysis is pending or unavailable for this lead.',
+                    identified_opportunities: ['Manual review recommended for specific engagement opportunities.'],
+                    network_impact_assessment: 'Network details could not be retrieved automatically.',
+                    missing_information: ['Complete organization profile verification needed.'],
+                    recommended_approach: 'Perform standard commercial inquiry via public contact channels.'
+                };
+
+                const a = lead.assignment || {
+                    assigned: false,
+                    representative_name: 'Unassigned — Manual Review',
+                    match_score: 0,
+                    location_match_score: 0,
+                    expertise_match_score: 0,
+                    workload_score: 0,
+                    availability_score: 0,
+                    rep_current_workload: 0,
+                    rep_max_capacity: 0,
+                    assignment_explanation: 'Representative matching has not been executed yet.'
+                };
+
+                const action = lead.next_action || {
+                    action_type: 'Research First',
+                    urgency: 'Normal',
+                    recommended_timing: 'Within 3–5 business days',
+                    reason: 'Action recommendation pending evaluation.',
+                    action_goal: 'Review lead profile',
+                    talking_point: 'Gather operational details.',
+                    confidence: 0.5,
+                    research_tasks: []
+                };
+
+                const pred = lead.opportunity_prediction || {
+                    conversion_score: 50,
+                    conversion_category: 'Potential Opportunity',
+                    loss_risk: 'Medium',
+                    positive_factors: ['Lead record registered for commercial pipeline review'],
+                    risk_factors: ['Opportunity prediction awaiting evaluation'],
+                    explanation: 'Opportunity analysis pending pipeline evaluation.',
+                    recommended_sales_focus: 'Review profile and clarify opportunity specifics.',
+                    confidence: 0.5,
+                    missing_information: []
+                };
+
+                // Action styling helpers
+                const getActionIcon = (type) => {
+                    switch (type) {
+                        case 'Call': return 'fa-phone-volume';
+                        case 'Email': return 'fa-envelope-open-text';
+                        case 'Schedule Meeting': return 'fa-calendar-check';
+                        case 'Follow Up': return 'fa-clock-rotate-left';
+                        case 'Research First':
+                        default: return 'fa-magnifying-glass-arrow-right';
+                    }
+                };
+
+                const getActionBadgeClass = (urgency) => {
+                    switch (urgency) {
+                        case 'Immediate': return 'bg-rose-100 text-rose-800 border-rose-300';
+                        case 'High': return 'bg-amber-100 text-amber-800 border-amber-300';
+                        case 'Normal': return 'bg-blue-100 text-blue-800 border-blue-300';
+                        case 'Low':
+                        default: return 'bg-slate-100 text-slate-700 border-slate-300';
+                    }
+                };
+
+                // Opportunity Prediction styling helpers
+                const getConversionBadgeClass = (category) => {
+                    switch (category) {
+                        case 'Likely to Convert': return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+                        case 'Potential Opportunity': return 'bg-blue-100 text-blue-800 border-blue-300';
+                        case 'Uncertain': return 'bg-amber-100 text-amber-800 border-amber-300';
+                        case 'Unlikely to Convert':
+                        default: return 'bg-rose-100 text-rose-800 border-rose-300';
+                    }
+                };
+
+                const getLossRiskBadgeClass = (risk) => {
+                    switch (risk) {
+                        case 'High': return 'bg-rose-50 text-rose-700 border-rose-200';
+                        case 'Medium': return 'bg-amber-50 text-amber-700 border-amber-200';
+                        case 'Low':
+                        default: return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                    }
+                };
+
+                const badgeClass = getCategoryBadgeClass(c.entity_type);
+                const iconClass = getCategoryIcon(c.entity_type);
+                const confidencePct = Math.round(c.confidence * 100);
+                const priorityBadgeClass = getPriorityBadgeClass(p.priority);
+
+                const card = document.createElement('div');
+                card.className = "bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition space-y-4";
+                card.innerHTML = `
+                    <!-- Card Header -->
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center space-x-2">
+                                <h3 class="text-lg font-bold text-slate-800">${escapeHtml(lead.organization_name)}</h3>
+                                ${lead.website ? `<a href="${escapeHtml(lead.website)}" target="_blank" class="text-slate-400 hover:text-blue-600 text-xs transition" title="Visit website"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 flex items-center space-x-2">
+                                <span><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${[lead.city, lead.state, lead.country].filter(Boolean).join(', ') || 'Location not specified'}</span>
+                                ${lead.business_phone ? `<span>&bull;</span><span><i class="fa-solid fa-phone text-slate-400 mr-1"></i>${escapeHtml(lead.business_phone)}</span>` : ''}
+                                ${lead.business_email ? `<span>&bull;</span><span><i class="fa-solid fa-envelope text-slate-400 mr-1"></i>${escapeHtml(lead.business_email)}</span>` : ''}
+                            </p>
+                        </div>
+
+                        <!-- Top Right: Priority Score & Classification Badge -->
+                        <div class="flex flex-col items-end space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <!-- Agent 3 Priority Badge -->
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${priorityBadgeClass}">
+                                    <i class="fa-solid fa-bolt mr-1"></i>${escapeHtml(p.priority)} Priority (${p.overall_score}/100)
+                                    ${!isPotentialAvailable ? '<span class="ml-1 text-[10px] opacity-75 font-normal">(Default)</span>' : ''}
+                                </span>
+                                <!-- Agent 2 Entity Classification Badge -->
+                                <div class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${badgeClass}">
+                                    <i class="fa-solid ${iconClass} mr-1.5"></i>
+                                    <span>${escapeHtml(c.entity_type)}</span>
+                                </div>
+                            </div>
+                            <div class="text-[11px] font-medium text-slate-500 flex items-center space-x-1.5">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${p.analysis_source === 'LLM' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
+                                    <i class="fa-solid ${p.analysis_source === 'LLM' ? 'fa-wand-magic-sparkles' : 'fa-gear'} mr-1"></i>${escapeHtml(p.analysis_source || 'LLM')}
+                                </span>
+                                <span>&bull;</span>
+                                <span>Direct: <strong class="text-slate-700">${p.direct_potential_score}</strong></span>
+                                <span>&bull;</span>
+                                <span>Network: <strong class="text-indigo-600">${p.network_potential_score}</strong></span>
+                                <span>&bull;</span>
+                                <span class="text-emerald-700 font-semibold">${confidencePct}% confidence</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Agent 3 Business Potential & Network Intelligence Box -->
+                    <div class="bg-indigo-50/60 rounded-xl p-4 border border-indigo-100 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100/70 pb-2.5">
+                            <div class="flex items-center space-x-2 text-xs font-bold text-indigo-950">
+                                <i class="fa-solid fa-chart-line text-indigo-600"></i>
+                                <span>Agent 3: Lead Potential & Network Intelligence</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded font-semibold ${p.analysis_source === 'LLM' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-amber-100 text-amber-800 border border-amber-200'}">
+                                    <i class="fa-solid ${p.analysis_source === 'LLM' ? 'fa-wand-magic-sparkles' : 'fa-triangle-exclamation'} mr-1"></i>${p.analysis_source === 'LLM' ? 'AI Analyzed' : 'Fallback Scorer Active'}
+                                </span>
+                            </div>
+                            <div class="text-[11px] text-indigo-700 font-medium">
+                                Direct: <strong class="text-slate-800">${p.direct_potential_score}</strong> | Network: <strong class="text-indigo-800">${p.network_potential_score}</strong>
+                            </div>
+                        </div>
+
+                        <!-- 1-2 Lines of Explanation / Value Summary -->
+                        <p class="text-xs text-indigo-950 leading-relaxed font-medium">
+                            ${escapeHtml(p.value_summary)}
+                        </p>
+
+                        <!-- Key Opportunity Signals (Max 3) & Relevant Risks -->
+                        <div class="grid grid-cols-1 ${p.risk_signals && p.risk_signals.length > 0 ? 'md:grid-cols-2' : ''} gap-2 text-xs">
+                            ${p.positive_signals && p.positive_signals.length > 0 ? `
+                            <div class="bg-emerald-50/70 border border-emerald-100 rounded-lg p-2.5 text-emerald-900">
+                                <span class="font-bold block mb-1 text-[11px] text-emerald-800"><i class="fa-solid fa-circle-check mr-1 text-emerald-600"></i>Key Opportunity Signals:</span>
+                                <ul class="list-disc list-inside space-y-0.5 text-[11px]">
+                                    ${p.positive_signals.slice(0, 3).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+                                </ul>
+                            </div>` : ''}
+                            ${p.risk_signals && p.risk_signals.length > 0 ? `
+                            <div class="bg-amber-50/70 border border-amber-100 rounded-lg p-2.5 text-amber-900">
+                                <span class="font-bold block mb-1 text-[11px] text-amber-800"><i class="fa-solid fa-triangle-exclamation mr-1 text-amber-600"></i>Identified Risks:</span>
+                                <ul class="list-disc list-inside space-y-0.5 text-[11px]">
+                                    ${p.risk_signals.slice(0, 2).map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+                                </ul>
+                            </div>` : ''}
+                        </div>
+
+                        <!-- Network Connections & Evidence (Collapsed by Default) -->
+                        <div class="pt-1">
+                            <details class="text-xs text-slate-600 group">
+                                <summary class="cursor-pointer font-semibold text-indigo-700 hover:text-indigo-900 transition flex items-center justify-between">
+                                    <span class="flex items-center"><i class="fa-solid fa-network-wired mr-1.5 text-indigo-500"></i>Discovered Business & Research Relationships (${(p.network_connections || []).length})</span>
+                                    <span class="text-[11px] font-normal text-slate-500 group-open:rotate-180 transition"><i class="fa-solid fa-chevron-down"></i></span>
+                                </summary>
+                                <div class="mt-2.5 space-y-2">
+                                    ${p.network_connections && p.network_connections.length > 0 ? p.network_connections.map(conn => `
+                                        <div class="bg-white p-3 rounded-lg border ${conn.verified ? 'border-emerald-200 shadow-xs' : 'border-slate-200'} text-xs space-y-1.5">
+                                            <div class="flex flex-wrap items-center justify-between gap-1">
+                                                <div class="flex items-center space-x-1.5">
+                                                    <span class="font-bold text-slate-800 text-[13px]">${escapeHtml(conn.entity_name)}</span>
+                                                    <span class="text-slate-400 font-normal">&bull;</span>
+                                                    <span class="text-slate-600 font-medium">${escapeHtml(conn.relationship_type)}</span>
+                                                </div>
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${conn.verified ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : (conn.relationship_type === 'Internal Branch / Location' ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-amber-50 text-amber-800 border border-amber-200')}">
+                                                    ${conn.verified ? '<i class="fa-solid fa-circle-check mr-1 text-emerald-600"></i>Verified Relationship' : (conn.relationship_type === 'Internal Branch / Location' ? '<i class="fa-solid fa-building-user mr-1 text-blue-600"></i>Internal Location' : '<i class="fa-solid fa-circle-question mr-1 text-amber-600"></i>Unverified / Inferred')}
+                                                </span>
+                                            </div>
+                                            ${conn.description ? `<p class="text-slate-700 text-[11px] font-medium">${escapeHtml(conn.description)}</p>` : ''}
+                                            <p class="text-slate-600 text-[11px] bg-slate-50 p-2 rounded border border-slate-100 italic"><i class="fa-solid fa-quote-left mr-1 text-slate-300"></i>${escapeHtml(conn.evidence)}</p>
+                                            ${conn.evidence_url ? `
+                                             <div class="pt-0.5 flex items-center space-x-1 text-[11px]">
+                                                <span class="text-slate-400">Source:</span>
+                                                <a href="${escapeHtml(conn.evidence_url)}" target="_blank" class="text-blue-600 hover:underline font-medium truncate max-w-md inline-block">
+                                                    <i class="fa-solid fa-arrow-up-right-from-square mr-1 text-[10px]"></i>${escapeHtml(conn.evidence_url)}
+                                                </a>
+                                            </div>` : ''}
+                                        </div>
+                                    `).join('') : '<p class="text-slate-500 italic bg-white p-3 rounded border border-indigo-100 text-[11px] text-center"><i class="fa-solid fa-link-slash mr-1 text-slate-400"></i>No verified external business relationships discovered.</p>'}
+                                    <p class="text-[11px] text-slate-500 italic pt-1"><i class="fa-solid fa-circle-info mr-1"></i><strong>Network Impact:</strong> ${escapeHtml(p.network_impact_assessment || 'Standard standalone operations.')}</p>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <!-- Agent 4: Lead Assignment & Sales Representative Matching Box -->
+                    <div class="bg-blue-50/60 rounded-xl p-3.5 border border-blue-100 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100/70 pb-2">
+                            <div class="flex items-center space-x-2 text-xs font-bold text-blue-950">
+                                <i class="fa-solid fa-user-tie text-blue-600"></i>
+                                <span>Agent 4: Sales Representative Assignment</span>
+                                ${a.assigned ? `
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        <i class="fa-solid fa-check mr-1"></i>${a.match_score}% Match
+                                    </span>
+                                ` : `
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>Manual Review
+                                    </span>
+                                `}
+                            </div>
+                            <div class="text-[11px] text-blue-800 font-medium flex items-center space-x-2">
+                                <span>Location: <strong>${a.location_match_score}%</strong></span>
+                                <span>&bull;</span>
+                                <span>Expertise: <strong>${a.expertise_match_score}%</strong></span>
+                                <span>&bull;</span>
+                                <span>Workload: <strong>${a.rep_current_workload !== null && a.rep_max_capacity ? `${a.rep_current_workload}/${a.rep_max_capacity}` : 'N/A'}</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs font-bold ${a.assigned ? 'text-slate-800' : 'text-amber-800'}">
+                                    <i class="fa-solid ${a.assigned ? 'fa-id-badge text-blue-500' : 'fa-user-slash text-amber-500'} mr-1"></i>
+                                    ${escapeHtml(a.representative_name)}
+                                </span>
+                            </div>
+                            <p class="text-xs text-blue-950 leading-relaxed font-normal flex-1 text-right sm:text-left sm:ml-4">
+                                ${escapeHtml(a.assignment_explanation)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Agent 5: Next Best Action Recommendation Box -->
+                    <div class="bg-violet-50/60 rounded-xl p-3.5 border border-violet-100 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-100/70 pb-2">
+                            <div class="flex items-center space-x-2 text-xs font-bold text-violet-950">
+                                <i class="fa-solid ${getActionIcon(action.action_type)} text-violet-600"></i>
+                                <span>Agent 5: Next Best Action</span>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-violet-600 text-white shadow-xs">
+                                    ${escapeHtml(action.action_type)}
+                                </span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${getActionBadgeClass(action.urgency)}">
+                                    <i class="fa-solid fa-clock mr-1"></i>${escapeHtml(action.urgency)} (${escapeHtml(action.recommended_timing)})
+                                </span>
+                            </div>
+                            <div class="text-[11px] text-violet-800 font-medium">
+                                Target Channel: <strong class="capitalize">${escapeHtml(action.required_contact_method || 'Desk Research')}</strong>
+                            </div>
+                        </div>
+
+                        <!-- Short Reason & Action Goal / Talking Point -->
+                        <div class="text-xs space-y-1.5">
+                            <p class="text-violet-950 font-medium leading-relaxed">
+                                <span class="text-slate-500 font-normal">Rationale:</span> ${escapeHtml(action.reason)}
+                            </p>
+                            <div class="bg-white/90 p-2.5 rounded-lg border border-violet-100 text-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                                <div>
+                                    <span class="font-bold text-violet-900 mr-1"><i class="fa-solid fa-bullseye text-violet-500 mr-1"></i>${action.action_type === 'Research First' ? 'Action Goal:' : 'Key Talking Point:'}</span>
+                                    <span>${escapeHtml(action.action_type === 'Research First' ? action.action_goal : action.talking_point)}</span>
+                                </div>
+                            </div>
+                            ${action.action_type === 'Research First' && action.research_tasks && action.research_tasks.length > 0 ? `
+                            <div class="pt-1">
+                                <span class="text-[11px] font-semibold text-violet-900 block mb-1"><i class="fa-solid fa-list-check mr-1 text-violet-500"></i>Required Research Tasks:</span>
+                                <ul class="list-disc list-inside space-y-0.5 text-[11px] text-slate-600 pl-1">
+                                    ${action.research_tasks.map(t => `<li>${escapeHtml(t)}</li>`).join('')}
+                                </ul>
+                            </div>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Agent 6: Business Opportunity Prediction Box -->
+                    <div class="bg-emerald-50/50 rounded-xl p-3.5 border border-emerald-100/90 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100/80 pb-2">
+                            <div class="flex items-center space-x-2 text-xs font-bold text-emerald-950">
+                                <i class="fa-solid fa-chart-line text-emerald-600"></i>
+                                <span>Agent 6: Opportunity Prediction</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${getConversionBadgeClass(pred.conversion_category)}">
+                                    ${escapeHtml(pred.conversion_category)} (${pred.conversion_score ?? pred.conversion_likelihood_score}/100)
+                                </span>
+                            </div>
+                            <div class="flex items-center space-x-2 text-[11px]">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${getLossRiskBadgeClass(pred.loss_risk)}">
+                                    <i class="fa-solid fa-shield-halved mr-1"></i>${escapeHtml(pred.loss_risk)} Loss Risk
+                                </span>
+                                <span class="text-slate-400">&bull;</span>
+                                <span class="text-emerald-900 font-medium">Confidence: <strong>${Math.round((pred.confidence || 0.5) * 100)}%</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Explanation & Sales Focus -->
+                        <div class="text-xs space-y-1.5">
+                            <p class="text-emerald-950 font-normal leading-relaxed">
+                                <span class="text-slate-500 font-medium">Prediction Summary:</span> ${escapeHtml(pred.explanation)}
+                            </p>
+                            <div class="bg-white/90 p-2.5 rounded-lg border border-emerald-100 text-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                                <div>
+                                    <span class="font-bold text-emerald-900 mr-1"><i class="fa-solid fa-crosshairs text-emerald-600 mr-1"></i>Recommended Sales Focus:</span>
+                                    <span>${escapeHtml(pred.recommended_sales_focus)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Positive Factors & Risk Factors Grid -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-0.5 text-[11px]">
+                            ${pred.positive_factors && pred.positive_factors.length > 0 ? `
+                            <div class="bg-white/80 p-2 rounded-lg border border-emerald-100">
+                                <span class="font-bold text-emerald-900 block mb-1"><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Key Positive Factors:</span>
+                                <ul class="list-disc list-inside space-y-0.5 text-slate-700">
+                                    ${pred.positive_factors.slice(0, 3).map(f => `<li>${escapeHtml(f)}</li>`).join('')}
+                                </ul>
+                            </div>` : ''}
+
+                            ${pred.risk_factors && pred.risk_factors.length > 0 ? `
+                            <div class="bg-white/80 p-2 rounded-lg border border-rose-100">
+                                <span class="font-bold text-rose-900 block mb-1"><i class="fa-solid fa-triangle-exclamation text-rose-500 mr-1"></i>Commercial Deal Risks:</span>
+                                <ul class="list-disc list-inside space-y-0.5 text-slate-700">
+                                    ${pred.risk_factors.slice(0, 3).map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+                                </ul>
+                            </div>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Agent 2 Classification Reason & Evidence Box -->
+                    <div class="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/80 space-y-2">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-start space-x-2 text-xs">
+                                <span class="font-semibold text-slate-700 whitespace-nowrap"><i class="fa-solid fa-brain text-indigo-500 mr-1"></i>Agent 2 Classification:</span>
+                                <span class="text-slate-600">${escapeHtml(c.reason || 'Classified based on available factual evidence.')}</span>
+                            </div>
+                        </div>
+                        ${c.evidence && c.evidence.length > 0 ? `
+                        <details class="text-xs text-slate-500 group">
+                            <summary class="cursor-pointer font-medium text-blue-600 hover:text-blue-800 transition flex items-center space-x-1">
+                                <span><i class="fa-solid fa-file-lines mr-1"></i>View Factual Evidence (${c.evidence.length})</span>
+                            </summary>
+                            <ul class="mt-2 list-disc list-inside space-y-1 pl-2 text-slate-600 bg-white p-2.5 rounded-lg border border-slate-200">
+                                ${c.evidence.map(ev => `<li>${escapeHtml(ev)}</li>`).join('')}
+                            </ul>
+                        </details>` : ''}
+                    </div>
+
+                    <!-- Lead Overview / Description -->
+                    ${lead.description ? `<p class="text-sm text-slate-600">${escapeHtml(lead.description)}</p>` : ''}
+
+                    <!-- Capabilities (Services & Departments) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-1">
+                        <div>
+                            <span class="font-semibold text-slate-700 block mb-1.5">Services & Capabilities:</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${lead.services && lead.services.length > 0
+                                    ? lead.services.map(s => `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">${escapeHtml(s)}</span>`).join('')
+                                    : '<span class="text-slate-400">Not specified</span>'}
+                            </div>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-slate-700 block mb-1.5">Departments & Specialties:</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${lead.departments && lead.departments.length > 0
+                                    ? lead.departments.map(d => `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">${escapeHtml(d)}</span>`).join('')
+                                    : '<span class="text-slate-400">Not specified</span>'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Source URLs & Data Completeness -->
+                    <div class="border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <div class="flex items-center space-x-2">
+                            <span><i class="fa-solid fa-chart-pie mr-1 text-slate-400"></i>Completeness: <strong>${Math.round((lead.data_completeness_score || 0) * 100)}%</strong></span>
+                            <span>&bull;</span>
+                            <span>Relevance: <strong>${escapeHtml(lead.pharmaceutical_relevance || 'Medium')}</strong></span>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                            <span class="text-slate-400">Verified Sources:</span>
+                            ${lead.source_urls && lead.source_urls.length > 0 ? lead.source_urls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" class="text-blue-600 hover:underline bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200" title="${escapeHtml(u)}">[${i+1}]</a>`).join(' ') : '<span class="text-slate-400">None</span>'}
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
