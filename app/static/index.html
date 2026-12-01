@@ -309,12 +309,14 @@
                 const cleanErrors = (data.errors || []).map(formatErrorMessage).join('; ');
                 const preservedCount = (data.leads || []).length;
 
-                if (data.status === 'completed' && data.success) {
-                    setStatus('success', `Completed successfully! Discovered ${preservedCount} verified lead(s) processed across all 6 agents in ${data.summary?.execution_time_seconds || 0}s.`);
+                if (data.status === 'completed' && data.success && preservedCount > 0) {
+                    setStatus('success', `Discovery completed — ${preservedCount} verified lead(s) found and analyzed across all 6 agents in ${data.summary?.execution_time_seconds || 0}s.`);
                 } else if (data.status === 'degraded' || (preservedCount > 0 && !data.success)) {
-                    setStatus('degraded', `Degraded Mode: ${cleanErrors || 'AI Provider quota/rate limit reached'}. Preserved all ${preservedCount} lead(s) with complete 6-agent heuristic intelligence.`);
+                    setStatus('degraded', `Discovery partially completed — ${preservedCount} lead(s) found. ${cleanErrors || 'Some searches or AI calls were degraded.'}`);
+                } else if (data.status === 'no_results' || (preservedCount === 0 && data.status !== 'failed')) {
+                    setStatus('degraded', 'Search completed, but no verified organizations matched your criteria. Try broader keywords or a different location.');
                 } else {
-                    setStatus('error', `Discovery completed with warnings: ${cleanErrors || 'No matching leads discovered. Try broadening your keywords or location.'}`);
+                    setStatus('error', `Lead discovery could not complete: ${cleanErrors || 'The search service was unavailable. Please try again later.'}`);
                 }
             } catch (err) {
                 setStatus('error', 'Request failed: ' + err.message + '. Your form criteria are preserved below; click "Discover Leads" to retry.');

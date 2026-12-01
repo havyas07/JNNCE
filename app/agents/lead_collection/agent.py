@@ -414,16 +414,21 @@ class LeadCollectionAgent:
         is_search_exhausted = getattr(getattr(self.search_service, "provider", None), "is_search_exhausted", False)
         has_leads = len(final_state["leads"]) > 0
 
-        # Determine truthful run status:
-        # - "completed": Normal run without provider exhaustion
-        # - "degraded": Search or AI provider experienced failure/rate-limit, but leads collected prior to failure are preserved
-        # - "failed": Failure occurred and zero leads were produced
+        # Determine truthful run status for url_scraping
         if is_quota_exhausted or is_search_exhausted:
             run_status = "degraded" if has_leads else "failed"
             is_successful = False
         else:
             run_status = "completed"
             is_successful = True
+
+        logger.info(
+            "Final discovery outcome | status=%s | leads=%d | sources=%d | elapsed=%.2fs",
+            run_status,
+            len(final_state["leads"]),
+            len(final_state["discovered_sources"]),
+            elapsed,
+        )
 
         return LeadCollectionResponse(
             success=is_successful,
@@ -475,16 +480,21 @@ class LeadCollectionAgent:
         is_search_exhausted = getattr(getattr(self.search_service, "provider", None), "is_search_exhausted", False)
         has_leads = len(final_state["leads"]) > 0
 
-        # Determine truthful run status:
-        # - "completed": Normal run without provider exhaustion
-        # - "degraded": Search or AI provider experienced failure/rate-limit, but leads collected prior to failure are preserved
-        # - "failed": Failure occurred and zero leads were produced
+        # Determine truthful run status for url_scraping
         if is_quota_exhausted or is_search_exhausted:
             run_status = "degraded" if has_leads else "failed"
             is_successful = False
         else:
             run_status = "completed"
             is_successful = True
+
+        logger.info(
+            "Final discovery outcome | status=%s | leads=%d | sources=%d | elapsed=%.2fs",
+            run_status,
+            len(final_state["leads"]),
+            len(final_state["discovered_sources"]),
+            elapsed,
+        )
 
         return LeadCollectionResponse(
             success=is_successful,

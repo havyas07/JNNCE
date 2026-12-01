@@ -72,8 +72,8 @@ class DDGSSearchProvider(BaseSearchProvider):
                 logger.error("DDGS import error: %s", self.last_error)
                 return []
 
-        # Attempt search with resilient supported backends (avoiding unreliable mojeek-only auto)
-        backends_to_try = ["duckduckgo,startpage,brave", "yahoo", "auto"]
+        # Attempt search with resilient supported backends (yahoo first, then ddg/startpage/brave, then auto)
+        backends_to_try = ["yahoo", "duckduckgo,startpage,brave", "auto"]
         raw_items = []
         last_exc = None
         used_backend = None
@@ -113,9 +113,9 @@ class DDGSSearchProvider(BaseSearchProvider):
             except DDGSException as e:
                 err_str = str(e)
                 if "No results found" in err_str:
-                    logger.info("DDGS returned no results for query '%s' (backend='%s')", clean_query, backend)
+                    logger.info("DDGS returned no results for query '%s' (backend='%s'), trying next backend", clean_query, backend)
                     self._consecutive_timeouts = 0
-                    return []
+                    continue
                 last_exc = e
                 self.last_diagnostic = f"DDGS query error (backend={backend}): {err_str}"
                 logger.warning("DDGS exception on query '%s' (backend='%s'): %s", clean_query, backend, err_str[:120])
