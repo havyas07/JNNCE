@@ -216,35 +216,48 @@ class LeadCollectionAgent:
             crawled_domains.append(candidate_url)
             logger.info("Exploring candidate website: %s", candidate_url)
 
-            # Crawl website up to max_pages
             try:
-                crawl_res = self.crawler.crawl_site(
-                    candidate_url,
-                    max_pages=max_pages,
-                    focus_areas=focus_areas,
+                # Crawl website up to max_pages
+                try:
+                    crawl_res = self.crawler.crawl_site(
+                        candidate_url,
+                        max_pages=max_pages,
+                        focus_areas=focus_areas,
+                    )
+                except TypeError:
+                    # Fallback for custom or legacy mock crawlers without focus_areas arg
+                    crawl_res = self.crawler.crawl_site(candidate_url, max_pages=max_pages)
+                pages_crawled += crawl_res.total_pages_crawled
+                if crawl_res.errors:
+                    errors.extend(crawl_res.errors)
+
+                if not crawl_res.visited_urls or not crawl_res.combined_content.strip():
+                    continue
+
+                # Extract structured lead using LLM
+                lead = self.llm_service.extract_lead_from_content(
+                    website_url=candidate_url,
+                    content=crawl_res.combined_content,
+                    source_urls=crawl_res.visited_urls,
+                    hint_emails=crawl_res.discovered_emails,
+                    hint_phones=crawl_res.discovered_phones,
                 )
-            except TypeError:
-                # Fallback for custom or legacy mock crawlers without focus_areas arg
-                crawl_res = self.crawler.crawl_site(candidate_url, max_pages=max_pages)
-            pages_crawled += crawl_res.total_pages_crawled
-            if crawl_res.errors:
-                errors.extend(crawl_res.errors)
 
-            if not crawl_res.visited_urls or not crawl_res.combined_content.strip():
-                continue
-
-            # Extract structured lead using LLM
-            lead = self.llm_service.extract_lead_from_content(
-                website_url=candidate_url,
-                content=crawl_res.combined_content,
-                source_urls=crawl_res.visited_urls,
-                hint_emails=crawl_res.discovered_emails,
-                hint_phones=crawl_res.discovered_phones,
-            )
-
-            # Validate and calculate completeness
-            validated_lead = DataValidationTool.validate_and_normalize(lead)
-            leads.append(validated_lead)
+                # Validate and calculate completeness
+                validated_lead = DataValidationTool.validate_and_normalize(lead)
+                leads.append(validated_lead)
+                logger.info(
+                    "Lead processing success | organization='%s' | website='%s'",
+                    validated_lead.organization_name,
+                    candidate_url,
+                )
+            except Exception as e:
+                logger.warning(
+                    "Lead processing failure | website='%s' | error=%s",
+                    candidate_url,
+                    str(e)[:120],
+                )
+                errors.append(f"Failed processing {candidate_url}: {str(e)[:100]}")
 
         return {
             "leads": leads,

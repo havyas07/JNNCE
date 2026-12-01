@@ -22,6 +22,8 @@ class DDGSSearchProvider(BaseSearchProvider):
         self.last_diagnostic: Optional[str] = None
         self.last_error: Optional[str] = None
         self.is_search_exhausted: bool = False
+        self._consecutive_timeouts: int = 0
+        self._max_consecutive_timeouts: int = 3
 
     def _create_client(self):
         """Returns the configured client or creates a new DDGS client instance."""
@@ -70,16 +72,24 @@ class DDGSSearchProvider(BaseSearchProvider):
                 logger.error("DDGS import error: %s", self.last_error)
                 return []
 
-        # Attempt search with fallback backends ('auto' -> 'html')
-        backends_to_try = ["auto", "html"]
+        # Attempt search with resilient supported backends (avoiding unreliable mojeek-only auto)
+        backends_to_try = ["duckduckgo,startpage,brave", "yahoo", "auto"]
         raw_items = []
         last_exc = None
+        used_backend = None
 
-        for backend in backends_to_try:
+        for idx, backend in enumerate(backends_to_try):
             try:
+                logger.info(
+                    "Search query started | query='%s' | backend='%s'",
+                    clean_query,
+                    backend,
+                )
                 client = self._create_client()
                 raw_items = list(client.text(clean_query, max_results=max_results, backend=backend))
                 if raw_items:
+                    used_backend = backend
+                    self._consecutive_timeouts = 0
                     break
             except RatelimitException as e:
                 self.last_diagnostic = f"DDGS rate limit reached: {e}"
@@ -91,19 +101,24 @@ class DDGSSearchProvider(BaseSearchProvider):
             except TimeoutException as e:
                 last_exc = e
                 self.last_diagnostic = f"DDGS search timed out (backend={backend}): {e}"
-                self.last_error = "DuckDuckGo search service timed out. Halting failing search operations."
-                self.is_search_exhausted = True
-                logger.warning("DDGS timeout on query '%s' with backend '%s': %s", clean_query, backend, e)
-                # Fail gracefully on timeout: do not hammer further backends or queries in this run
-                return []
+                logger.warning(
+                    "Search query timeout | query='%s' | backend='%s' | error=%s",
+                    clean_query,
+                    backend,
+                    str(e)[:120],
+                )
+                if idx < len(backends_to_try) - 1:
+                    time.sleep(0.5)
+                continue
             except DDGSException as e:
                 err_str = str(e)
                 if "No results found" in err_str:
-                    logger.info("DDGS returned no results for query '%s'", clean_query)
+                    logger.info("DDGS returned no results for query '%s' (backend='%s')", clean_query, backend)
+                    self._consecutive_timeouts = 0
                     return []
                 last_exc = e
                 self.last_diagnostic = f"DDGS query error (backend={backend}): {err_str}"
-                logger.warning("DDGS exception on query '%s': %s", clean_query, err_str)
+                logger.warning("DDGS exception on query '%s' (backend='%s'): %s", clean_query, backend, err_str[:120])
                 continue
             except Exception as e:
                 last_exc = e
@@ -113,6 +128,14 @@ class DDGSSearchProvider(BaseSearchProvider):
 
         if not raw_items and last_exc:
             self.last_error = f"DDGS search failed: {type(last_exc).__name__} - {str(last_exc)[:100]}"
+            if isinstance(last_exc, TimeoutException):
+                self._consecutive_timeouts += 1
+                if self._consecutive_timeouts >= self._max_consecutive_timeouts:
+                    self.is_search_exhausted = True
+                    logger.warning(
+                        "Search backend marked exhausted after %d consecutive query timeouts.",
+                        self._consecutive_timeouts,
+                    )
 
         # Parse and sanitize discovered sources
         sources: List[DiscoverySource] = []
@@ -147,8 +170,9 @@ class DDGSSearchProvider(BaseSearchProvider):
                 break
 
         logger.info(
-            "DDGS search completed | query='%s' | raw_results=%d | valid_sources_extracted=%d",
+            "Search query success | query='%s' | backend='%s' | raw_results=%d | valid_sources_extracted=%d",
             clean_query,
+            used_backend or "none",
             len(raw_items),
             len(sources),
         )

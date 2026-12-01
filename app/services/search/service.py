@@ -31,6 +31,7 @@ class SearchService:
                 self.provider = DDGSSearchProvider()
 
         self.executed_queries: List[str] = []
+        self.failed_queries: List[str] = []
         self._seen_urls: Set[str] = set()
         self.diagnostic_messages: List[str] = []
         self.diagnostic_errors: List[str] = []
@@ -71,8 +72,11 @@ class SearchService:
             self.diagnostic_messages.append(provider_diagnostic)
 
         provider_error = getattr(self.provider, "last_error", None)
-        if provider_error and provider_error not in self.diagnostic_errors:
-            self.diagnostic_errors.append(provider_error)
+        if provider_error:
+            if provider_error not in self.diagnostic_errors:
+                self.diagnostic_errors.append(provider_error)
+            if not results and clean_query not in self.failed_queries:
+                self.failed_queries.append(clean_query)
 
         unique_sources: List[DiscoverySource] = []
         for src in results:

@@ -255,10 +255,10 @@ class LLMService:
             from langchain_core.prompts import ChatPromptTemplate
 
             parser = PydanticOutputParser(pydantic_object=LeadRecord)
-            # Prioritize relevant business sections and cap to ~4,000 characters
-            focused_content = self._extract_relevant_content_sections(content, max_chars=4000)
+            # Prioritize relevant business sections and cap to ~3,500 characters
+            focused_content = self._extract_relevant_content_sections(content, max_chars=3500)
             prompt_text = LEAD_EXTRACTION_PROMPT.format(
-                source_urls="\n".join(source_urls),
+                source_urls="\n".join(source_urls[:10]),
                 content=focused_content,
             )
 
@@ -285,48 +285,101 @@ class LLMService:
             hint_phones=hint_phones,
         )
 
+    def _reduce_inputs_context(self, inputs: Dict[str, Any], max_chars: int = 4500) -> Dict[str, Any]:
+        """Intelligently reduces oversized prompt inputs while preserving structure."""
+        reduced = dict(inputs)
+        user_prompt = reduced.get("user_prompt")
+        if isinstance(user_prompt, str) and len(user_prompt) > max_chars:
+            original_len = len(user_prompt)
+            head_len = int(max_chars * 0.7)
+            tail_len = max_chars - head_len - 40
+            if tail_len > 100:
+                reduced["user_prompt"] = (
+                    user_prompt[:head_len]
+                    + "\n...[context truncated for size]...\n"
+                    + user_prompt[-tail_len:]
+                )
+            else:
+                reduced["user_prompt"] = user_prompt[:max_chars]
+            logger.info(
+                "Context reduction performed | original_chars=%d | reduced_chars=%d",
+                original_len,
+                len(reduced["user_prompt"]),
+            )
+        return reduced
+
     def _invoke_structured_chain(self, prompt, inputs, parser):
         """
-        Executes a prompt chain with primary LLM, handling 429 quota errors
-        by attempting the fallback model, applying sticky model demotion,
-        and stopping immediately if quota is exhausted.
+        Executes a prompt chain with primary LLM, handling 413 (Request too large)
+        via context reduction + single retry, and 429 quota errors via fallback model
+        with sticky model demotion.
         """
         if getattr(self, "is_quota_exhausted", False) or not self._primary_llm:
             logger.debug("Skipping LLM invocation: quota is marked exhausted or model is unavailable.")
             return None
 
+        # Pre-flight context budget check (safe budget: 6000 chars for user_prompt)
+        safe_inputs = self._reduce_inputs_context(inputs, max_chars=6000)
+        context_size = sum(len(str(v)) for v in safe_inputs.values())
+        logger.info(
+            "Invoking LLM | model='%s' | context_chars=%d",
+            self.model,
+            context_size,
+        )
+
         # Try primary model
         try:
             chain = prompt | self._primary_llm | parser
-            return chain.invoke(inputs)
+            return chain.invoke(safe_inputs)
         except Exception as e:
             err_str = str(e)
-            is_rate_limit = "429" in err_str or "rate_limit" in err_str.lower() or "quota" in err_str.lower()
+            err_lower = err_str.lower()
+            is_rate_limit = "429" in err_str or "rate_limit" in err_lower or "quota" in err_lower
+            is_too_large = "413" in err_str or "request too large" in err_lower or "payload too large" in err_lower
 
             logger.warning(
-                "Primary LLM invocation failed on model '%s': %s - %s",
+                "Primary LLM invocation failed | model='%s' | error_type=%s | detail=%s",
                 self.model,
                 type(e).__name__,
                 err_str[:120],
             )
 
-            # If rate limit and fallback model exists, try fallback and adopt sticky demotion
-            if is_rate_limit and self._fallback_llm:
-                logger.info(
-                    "Switching to fallback model '%s' after rate limit (sticky fallback activated)...",
-                    self.fallback_model,
-                )
-                # Sticky fallback: demote primary to fallback model for remaining workflow
-                self._primary_llm = self._fallback_llm
-                self.model = self.fallback_model
-                self._fallback_llm = None
-
+            # Handle 413 Request Too Large: reduce context and retry once
+            if is_too_large:
+                reduced_inputs = self._reduce_inputs_context(safe_inputs, max_chars=2500)
                 try:
                     chain = prompt | self._primary_llm | parser
-                    return chain.invoke(inputs)
+                    return chain.invoke(reduced_inputs)
+                except Exception as retry_err:
+                    logger.warning(
+                        "Reduced-context retry failed on model '%s': %s",
+                        self.model,
+                        str(retry_err)[:120],
+                    )
+                    safe_inputs = reduced_inputs
+
+            # If rate limit or 413/other failure and fallback model exists, try fallback
+            if (is_rate_limit or is_too_large) and self._fallback_llm:
+                logger.info(
+                    "Fallback model activated | fallback_model='%s' | reason=%s",
+                    self.fallback_model,
+                    "429_rate_limit" if is_rate_limit else "413_too_large",
+                )
+                if is_rate_limit:
+                    # Sticky fallback only for rate limits
+                    self._primary_llm = self._fallback_llm
+                    self.model = self.fallback_model
+                    self._fallback_llm = None
+                    target_llm = self._primary_llm
+                else:
+                    target_llm = self._fallback_llm
+
+                try:
+                    chain = prompt | target_llm | parser
+                    return chain.invoke(safe_inputs)
                 except Exception as fb_err:
                     fb_err_str = str(fb_err)
-                    logger.error("Fallback model '%s' also failed: %s", self.model, fb_err_str[:120])
+                    logger.error("Fallback model '%s' also failed: %s", self.fallback_model or self.model, fb_err_str[:120])
                     if "429" in fb_err_str or "rate_limit" in fb_err_str.lower() or "quota" in fb_err_str.lower():
                         self.is_quota_exhausted = True
                         self._primary_llm = None
@@ -695,7 +748,7 @@ class LLMService:
                 designation=designation_str,
                 relevance_summary=(lead.relevance_summary or "")[:400],
                 source_notes=source_notes[:600],
-                format_instructions=parser.get_format_instructions(),
+                format_instructions="",
             )
 
             prompt = ChatPromptTemplate.from_messages([
